@@ -1,459 +1,175 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>TEMPER</title>
-  <meta name="description" content="TEMPER is a one-screen timing roguelite about forging at an anvil. Strike targets as the needle sweeps the ring, build heat, and upgrade between rounds.">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <style>
-    /* Theme tokens */
-    :root {
-      color-scheme: dark;
-      --bg: #120e0c;
-      --bg-ov: rgba(18, 14, 12, 0.92);
-      --ink: #efe6d6;
-      --dim: #9a8e7f;
-      --muted: #6e6357;
-      --ember: #ff7a2e;
-      --ember-dark: #1a0f08;
-      --gold: #f2b134;
-      --teal: #8fd3c8;
-      --card: #1d1714;
-      --card-hi: #251d19;
-      --line: #3a2f28;
-      box-sizing: border-box;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-
-    * { box-sizing: border-box; }
-
-    html, body {
-      height: 100%;
-      width: 100%;
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
-      overflow: hidden;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      overscroll-behavior: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      display: grid;
-      place-items: center;
-    }
-
-    /* Playfield stage */
-    #stage {
-      position: relative;
-    }
-
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Overlays */
-    .ov {
-      position: fixed;
-      inset: 0;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      text-align: center;
-      background: var(--bg-ov);
-      padding: max(20px, env(safe-area-inset-top, 0px)) 4% max(24px, env(safe-area-inset-bottom, 0px));
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
-      z-index: 10;
-    }
-
-    .ov.on { display: flex; }
-
-    #pick {
-      justify-content: flex-start;
-      align-items: center;
-    }
-
-    .bench-wrap {
-      width: 100%;
-      max-width: 960px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 14px;
-      margin: auto 0;
-    }
-
-    /* Type */
-    h1, h2 {
-      font-family: Fraunces, Georgia, serif;
-      margin: 0;
-      font-weight: 800;
-      letter-spacing: 0.02em;
-    }
-
-    h1 {
-      font-size: clamp(46px, 11vw, 96px);
-      color: var(--ember);
-      line-height: 0.9;
-    }
-
-    h2 {
-      font-size: clamp(24px, 4.5vw, 38px);
-    }
-
-    p {
-      margin: 0;
-      color: var(--dim);
-      font-size: clamp(11px, 1.8vw, 14px);
-      line-height: 1.6;
-      max-width: 50ch;
-    }
-
-    /* Buttons */
-    button {
-      font: inherit;
-      font-size: clamp(12px, 1.6vw, 13px);
-      color: var(--ink);
-      background: var(--card);
-      border: 1px solid var(--line);
-      padding: 11px 18px;
-      cursor: pointer;
-      border-radius: 3px;
-      transition: border-color 0.1s ease, background 0.1s ease;
-    }
-
-    button:hover:not(:disabled),
-    button:focus-visible:not(:disabled) {
-      border-color: var(--ember);
-      background: var(--card-hi);
-      outline: none;
-    }
-
-    button:disabled {
-      opacity: 0.42;
-      cursor: not-allowed;
-    }
-
-    button.go {
-      background: var(--ember);
-      color: var(--ember-dark);
-      border-color: var(--ember);
-      font-weight: 700;
-      letter-spacing: 0.06em;
-    }
-
-    button.go:hover:not(:disabled),
-    button.go:focus-visible:not(:disabled) {
-      background: #ff8c47;
-      border-color: #ff8c47;
-    }
-
-    #gear {
-      position: fixed;
-      right: max(10px, env(safe-area-inset-right, 0px));
-      bottom: max(10px, env(safe-area-inset-bottom, 0px));
-      padding: 9px 13px;
-      font-size: 11px;
-      opacity: 0.78;
-      z-index: 20;
-    }
-
-    /* Bench header & stats strip */
-    .bench-meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px 18px;
-      font-size: clamp(12px, 1.8vw, 14px);
-      color: var(--gold);
-    }
-
-    .bench-meta .sub {
-      color: var(--dim);
-    }
-
-    .stats-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px 14px;
-      width: 100%;
-      padding: 8px 0;
-      border-top: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .stat-item {
-      font-size: 11px;
-      color: var(--dim);
-      white-space: nowrap;
-    }
-
-    .stat-item strong {
-      color: var(--ink);
-      font-weight: 500;
-    }
-
-    #bn {
-      min-height: 1.5em;
-      color: var(--ink);
-      font-size: clamp(11px, 1.7vw, 13px);
-    }
-
-    /* Shop cards */
-    .shop-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-      width: 100%;
-    }
-
-    .tc {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      text-align: left;
-      padding: 14px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-left-width: 4px;
-      border-radius: 3px;
-      gap: 8px;
-    }
-
-    .tc.sold {
-      opacity: 0.3;
-      border-left-color: var(--line);
-      justify-content: center;
-      align-items: center;
-      min-height: 110px;
-    }
-
-    .tc-head {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .tc b {
-      display: block;
-      font-family: Fraunces, Georgia, serif;
-      font-size: clamp(16px, 2.2vw, 19px);
-      color: var(--gold);
-      line-height: 1.2;
-    }
-
-    .tc-eff {
-      font-size: 12px;
-      color: var(--ink);
-      line-height: 1.45;
-    }
-
-    .tc-trait {
-      font-size: 11px;
-      color: var(--dim);
-      line-height: 1.45;
-      padding-top: 6px;
-      border-top: 1px dashed var(--line);
-    }
-
-    .tc-trait em {
-      font-style: normal;
-      color: var(--ink);
-    }
-
-    .tc-foot {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 4px;
-    }
-
-    .tc-price {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-      line-height: 1.2;
-    }
-
-    .tc-price .now {
-      font-size: 13px;
-      color: var(--ember);
-      font-weight: 700;
-    }
-
-    .tc-price .was {
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    .tc-foot button {
-      padding: 7px 14px;
-      font-size: 12px;
-    }
-
-    /* Owned tools list */
-    .mine-head {
-      font-size: 11px;
-      color: var(--dim);
-      margin-top: 4px;
-    }
-
-    .mine-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 8px;
-      width: 100%;
-    }
-
-    .mine-empty {
-      grid-column: 1 / -1;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 6px 0;
-    }
-
-    .owned-chip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      text-align: left;
-      padding: 8px 10px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-left-width: 3px;
-      border-radius: 3px;
-    }
-
-    .owned-info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .owned-name {
-      font-size: 11px;
-      color: var(--gold);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .owned-sub {
-      font-size: 10px;
-      color: var(--dim);
-      line-height: 1.3;
-    }
-
-    .owned-chip button {
-      padding: 6px 10px;
-      font-size: 11px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .bench-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 4px;
-    }
-
-    /* Settings controls */
-    label {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      font-size: 13px;
-      color: var(--ink);
-      cursor: pointer;
-    }
-
-    input[type=range] {
-      accent-color: var(--ember);
-    }
-
-    input[type=checkbox] {
-      accent-color: var(--ember);
-      width: 16px;
-      height: 16px;
-    }
-
-    @media (max-width: 600px) {
-      .shop-grid {
-        grid-template-columns: 1fr;
-      }
-      .mine-grid {
-        grid-template-columns: 1fr;
-      }
-      .bench-actions {
-        width: 100%;
-      }
-      .bench-actions button {
-        flex: 1 1 140px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div id="stage">
-    <canvas id="c"></canvas>
-  </div>
-
-  <button id="gear" aria-label="Settings">SETTINGS [S]</button>
-
-  <!-- Title screen -->
-  <div class="ov on" id="title">
-    <h1>TEMPER</h1>
-    <p>The needle sweeps the ring. Strike when it crosses a mark. Clean hits build heat, heat multiplies everything. Hit quota, hit the bench, go hotter.</p>
-    <p>SPACE / TAP &middot; R restart &middot; S settings</p>
-    <button class="go" id="start">LIGHT THE FORGE</button>
-  </div>
-
-  <!-- The Bench (upgrade shop) -->
-  <div class="ov" id="pick">
-    <div class="bench-wrap">
-      <h2 id="bt">The Bench</h2>
-      <div class="bench-meta" id="bi"></div>
-      <div class="stats-bar" id="statsBar"></div>
-      <div class="shop-grid" id="cards"></div>
-      <p id="bn"></p>
-      <div class="mine-head" id="mineHead">Your tools &middot; sell for half</div>
-      <div class="mine-grid" id="mine"></div>
-      <div class="bench-actions">
-        <button id="rr"></button>
-        <button class="go" id="leave">FORGE ON</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Game over screen -->
-  <div class="ov" id="over">
-    <h2 id="ovt">Cooled.</h2>
-    <p id="ovp"></p>
-    <button class="go" id="again">STRIKE AGAIN [R]</button>
-  </div>
-
-  <!-- Settings overlay -->
-  <div class="ov" id="set">
-    <h2>Settings</h2>
-    <label>Screen shake <input type="range" id="sShake" min="0" max="1" step=".05"></label>
+<html lang="en"><head><meta charset="utf-8">
+<title>TEMPER</title>
+<meta name="claude:search" content="TEMPER is a one-screen timing roguelite about forging at an anvil. A needle sweeps a ring and you strike when it crosses iron or gold targets, building heat for a bigger multiplier, then pick one upgrade between rounds. Pixel-art forge look with sound, hit-stop and adjustable shake. Similar in spirit to timing arcade games and score-chasing deckbuilders.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120e0c;--ink:#efe6d6;--dim:#9a8d7c;--ember:#ff7a2e;--gold:#f2b134;--card:#1f1814;--line:#4a3d33;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#120e0c}}
+:root[data-theme="dark"]{--bg:#120e0c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:VT323,ui-monospace,monospace;font-size:21px;overflow:hidden;touch-action:none;user-select:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center}
+#stage{position:relative}
+canvas{width:100%;height:100%;display:block;image-rendering:crisp-edges;image-rendering:pixelated}
+.ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(10,7,6,.93) repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.2) 3px 4px);padding:4%}
+.ov.on{display:flex}
+h1,h2{font-family:'Press Start 2P',monospace;margin:0;font-weight:400}
+h1{font-size:clamp(28px,9vw,72px);line-height:1.15;color:var(--ember);text-shadow:.07em .07em 0 #7a2d0a}
+h2{font-size:clamp(13px,3.4vw,24px);line-height:1.4;color:var(--gold)}
+p{margin:0;color:var(--dim);font-size:clamp(17px,3.2vw,23px);line-height:1.15;max-width:46ch}
+button{font:10px 'Press Start 2P',monospace;color:var(--ink);background:#2a211c;border:4px solid #000;border-radius:0;padding:12px 14px;cursor:pointer;text-transform:uppercase;box-shadow:inset -4px -4px 0 #120e0c,inset 4px 4px 0 #4a3d33}
+button:hover,button:focus-visible{background:#3a2d25;outline:none}button:active{transform:translateY(2px)}button:disabled{opacity:.4}
+button.go{background:var(--ember);color:#1a0f08;box-shadow:inset -4px -4px 0 #b2410e,inset 4px 4px 0 #ffb347}button.go:hover{background:#ff9150}
+#pick{background:none;pointer-events:none;padding:0;justify-content:flex-start;align-items:stretch;gap:0}#pick>*{pointer-events:auto}
+#bi{position:absolute;left:8px;top:8px;font:max(9px,calc(var(--u,1)*13px)) 'Press Start 2P',monospace;color:var(--gold);text-shadow:2px 2px 0 #000;pointer-events:none}#bi .oi{width:1.3em;height:1.3em}
+#board{position:absolute;right:3%;text-align:left;padding:max(6px,calc(var(--u,1)*12px)) max(8px,calc(var(--u,1)*14px));background:#15221b;border:6px solid #7a5230;box-shadow:inset 0 0 0 3px #0c1511,0 6px 0 #000;color:#e9e4d0;display:flex;flex-direction:column;gap:3px;font-size:max(16px,calc(var(--u,1)*22px));line-height:1.05}
+#sn{font:max(8px,calc(var(--u,1)*11px))/1.4 'Press Start 2P',monospace;color:#ffd36b}#sd{color:#e9e4d0}#sq{color:#a9b8a8}#sq em{color:#ffd36b;font-style:normal}
+#bn{margin:2px 0 0;max-width:none;font-size:inherit;color:#ffb347}#acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#acts button{font-size:max(7px,calc(var(--u,1)*9px));padding:max(6px,calc(var(--u,1)*10px)) max(8px,calc(var(--u,1)*12px))}
+.oi{width:1em;height:1em;image-rendering:pixelated;vertical-align:-.12em;margin:0 .1em}button .oi{width:12px;height:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#gear{position:absolute;right:6px;bottom:6px;padding:8px 10px;font-size:8px;opacity:.75}
+label{display:flex;gap:10px;align-items:center;font-size:23px;color:var(--ink)}input[type=range]{accent-color:var(--ember)}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas>
+<button id="gear" aria-label="Settings">SETTINGS [S]</button>
+<div class="ov on" id="title"><h1>TEMPER</h1><p>The needle sweeps the ring. Strike when it crosses a target. Clean hits build heat, heat multiplies everything. Hit quota, pick one upgrade, go hotter.</p><p>SPACE / TAP to strike &middot; R to restart &middot; S for settings</p><button class="go" id="start">LIGHT THE FORGE</button></div>
+<div class="ov" id="pick"><div id="bi"></div><div id="board"><b id="sn"></b><span id="sd"></span><span id="sq"></span><p id="bn"></p><div id="acts"><button class="go" id="act"></button><button id="rr"></button><button class="go" id="leave">FORGE ON</button></div></div></div>
+<div class="ov" id="over"><h2 id="ovt">Cooled.</h2><p id="ovp"></p><button class="go" id="again">STRIKE AGAIN [R]</button></div>
+<div class="ov" id="set"><h2>Settings</h2>
+<label>Screen shake <input type="range" id="sShake" min="0" max="1" step=".05"></label>
+<label>Volume <input type="range" id="sVol" min="0" max="1" step=".05"></label>
+<label><input type="checkbox" id="sFlash"> Screen flashes</label>
+<label><input type="checkbox" id="sCalm"> Calm mode (no shake, fewer sparks)</label>
+<button id="sClose">Done</button></div>
+</div>
+<script>
+let W=800,H=600,CX=400,CY=285,R=175;const $=s=>document.querySelector(s),cv=$('#c'),ctx=cv.getContext('2d'),TAU=Math.PI*2;
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let S=Object.assign({shake:.5,vol:.6,flash:true,calm:false},load('temper-set',{}));let best=+load('temper-best',0)||0,K=1;
+function fit(){const vw=innerWidth,vh=innerHeight;if(vh>vw*1.05){W=600;H=Math.round(Math.min(1100,Math.max(800,600*vh/vw)));CX=300;CY=Math.round(H*.45);R=150}else{W=800;H=600;CX=400;CY=285;R=175}
+const w=Math.min(vw,vh*W/H),st=$('#stage');st.style.width=w+'px';st.style.height=(w*H/W)+'px';st.style.setProperty('--u',w/(W>=700?800:600));const d=window.devicePixelRatio||1;K=.5;cv.width=Math.floor(W*K);cv.height=Math.floor(H*K)}
+addEventListener('resize',fit);fit();
+/* ---------- audio ---------- */
+let ac,mg;
+function A(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();mg=ac.createGain();mg.connect(ac.destination)}catch(e){}}if(ac&&ac.state==='suspended')ac.resume();if(mg)mg.gain.value=S.vol;return ac}
+function tone(f,d,t='sine',v=.25,sl=0,dl=0){const c=A();if(!c)return;const o=c.createOscillator(),g=c.createGain(),n=c.currentTime+dl;o.type=t;o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*sl),n+d);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+.005);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(mg);o.start(n);o.stop(n+d+.02)}
+function clack(v,d=.05){const c=A();if(!c)return;const len=c.sampleRate*d|0,b=c.createBuffer(1,len,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<len;i++)x[i]=(Math.random()*2-1)*(1-i/len);const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=v;s.connect(g);g.connect(mg);s.start()}
+const note=c=>{const i=Math.min(c,14);return 261.6*2**(([0,2,4,7,9][i%5]+12*Math.floor(i/5))/12)};
+/* ---------- upgrades ---------- */
+const OREC=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d'),P={1:'#2a1608',2:'#b2410e',3:'#ff7a2e',4:'#ffb347',5:'#fff3d0'};['..1111..','.144331.','14543321','14433321','14333221','13332221','.133221.','..1111..'].forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=P[ch];x.fillRect(i,j,1,1)}}));return c})();
+const oi='<img class="oi" alt="" src="'+OREC.toDataURL()+'">',oreFix=s=>s.replace(/\bore\b/gi,oi);
+const btn=(s,f)=>{const b=document.createElement('button');b.textContent=s;b.onclick=f;return b};
+function baseM(){return{wide:1,speed:1,extra:0,step:.2,perf:1,time:0,forgive:0,gold:1,iron:1,oreHit:0,qm:1,pb:1.5,keep:0,refund:0,open:1,twin:0,echo:0,peakB:0,mirror:0,valMul:1,glass:0,clearOre:0,perfOre:0}}
+/* 8 metals x 16 forms x 14 hidden quirks = 1,792 tools */
+const METALS=[['Tin',1,6,1,'#9aa3a8'],['Copper',1.7,8,1,'#c77b4a'],['Bronze',2.4,11,1,'#b08a3e'],['Iron',3.2,15,1,'#8d8274'],['Steel',4.2,20,1,'#aab9c9'],['Silver',5.2,27,1,'#e3e8ee'],['Obsidian',6.5,36,1,'#4d6a78'],['Starmetal',8,48,1,'#ffe08a']];
+const FORMS=[
+['Anvil Face',v=>'Targets '+Math.round(v*6)+'% wider',(m,v)=>m.wide*=1+.06*v],
+['Coal Bed',v=>'Needle '+Math.round(v*3.5)+'% slower',(m,v)=>m.speed*=1-.035*v],
+['Hammer',v=>'+'+(v/3).toFixed(1)+' strikes per round',(m,v)=>m.extra+=v/3],
+['Heat Rod',v=>'+'+(v*.03).toFixed(2)+' heat per combo',(m,v)=>m.step+=.03*v],
+['Lens',v=>'Perfect zone '+Math.round(v*10)+'% larger',(m,v)=>m.perf*=1+.1*v],
+['Fuse',v=>'+'+(v*1.2).toFixed(1)+'s per round',(m,v)=>m.time+=1.2*v],
+['Cooling Rod',v=>(v/3).toFixed(1)+' saved misses per round',(m,v)=>m.forgive+=v/3],
+['Gilder',v=>'Gold worth '+Math.round(v*12)+'% more',(m,v)=>m.gold*=1+.12*v],
+['Tongs',v=>'Iron worth '+Math.round(v*10)+'% more',(m,v)=>m.iron*=1+.1*v],
+['Purse',v=>'+'+(v/3).toFixed(1)+' ore per hit',(m,v)=>m.oreHit+=v/3],
+['Chisel',v=>'Quota '+Math.round(v*2)+'% lower',(m,v)=>m.qm*=1-.02*v],
+['Whetstone',v=>'Perfect hits +'+Math.round(v*5)+'% score',(m,v)=>m.pb+=.05*v],
+['Bellows',v=>'Misses keep '+Math.round(Math.min(.85,.06*v)*100)+'% of heat',(m,v)=>m.keep+=.06*v],
+['Wedge',v=>Math.round(v*4)+'% chance a hit costs no strike',(m,v)=>m.refund+=.04*v],
+['Peen',v=>'First strike +'+Math.round(v*20)+'%',(m,v)=>m.open+=.2*v],
+['Twin Mould',v=>Math.round(v*5)+'% chance of a second gold',(m,v)=>m.twin+=.05*v]];
+const QUIRKS=[
+['of Patience','Perfect zone +25%, but 3s less time',m=>{m.perf*=1.25;m.time-=3}],
+['of Haste','Needle 15% faster, +0.1 heat per combo',m=>{m.speed*=1.15;m.step+=.1}],
+['of Greed','Gold +40%, targets 8% narrower',m=>{m.gold*=1.4;m.wide*=.92}],
+['of Frugality','+1 ore per hit, quota +4%',m=>{m.oreHit+=1;m.qm*=1.04}],
+['of Echoes','12% chance a hit scores twice',m=>{m.echo+=.12}],
+['of Ash','One saved miss, -0.04 heat per combo',m=>{m.forgive+=1;m.step-=.04}],
+['of Thunder','Every 5th combo adds 40 score',m=>{m.peakB+=40}],
+['of Mirrors','Needle may reverse each strike, +15% score',m=>{m.mirror=1;m.valMul*=1.15}],
+['of Tides','+1 strike, 4s less time',m=>{m.extra+=1;m.time-=4}],
+['of Rust','Targets 10% narrower, +3 ore per round',m=>{m.wide*=.9;m.clearOre+=3}],
+['of Sparks','Perfect hits give +2 ore',m=>{m.perfOre+=2}],
+['of Glass','+30% score, but a miss costs 2 strikes',m=>{m.valMul*=1.3;m.glass=1}],
+['of Dawn','First strike +50% more',m=>{m.open+=.5}],
+['of Calm','Needle 10% slower, 8% less score',m=>{m.speed*=.9;m.valMul*=.92}]];
+function genTool(r){const mx=Math.min(7,Math.floor(r*.8)+1),mi=Math.floor(Math.random()*(mx+1)),f=Math.floor(Math.random()*FORMS.length),q=Math.floor(Math.random()*QUIRKS.length),M=METALS[mi];return{mi,f,q,v:M[1],size:M[3],cost:Math.round((M[2]+Math.floor(Math.random()*3))*(1+.08*(r-1))),rev:false,name:M[0]+' '+FORMS[f][0]+' '+QUIRKS[q][0]}}
+function recompute(){const m=g.m=baseM();g.tools.forEach(t=>{FORMS[t.f][2](m,t.v);QUIRKS[t.q][2](m)});m.wide=Math.min(2.2,Math.max(.5,m.wide));m.perf=Math.min(3,Math.max(.5,m.perf));m.step=Math.max(.05,m.step);m.qm=Math.max(.5,m.qm);m.keep=Math.min(.85,m.keep);m.refund=Math.min(.5,m.refund)}
+/* ---------- state ---------- */
+let g;
+const quota=r=>Math.round((80+60*(r-1)+12*(r-1)**2)*(g&&g.m?g.m.qm:1));
+function fresh(){g={st:'title',round:1,score:0,shown:0,strikes:0,time:0,a:-Math.PI/2,dir:1,combo:0,arcs:[],m:baseM(),ups:{},ore:0,oreF:0,tools:[],stock:[],rr:0,first:true,note:'',oreView:0,zoom:0,freeze:0,shake:0,flash:0,ring:0,pulse:0,parts:[],pops:[],trail:[],eq:'',eqT:0,miss:0,forgive:0,endT:0,endTo:'',banner:0,peak:0,total:0}}
+fresh();
+function startRound(){const m=g.m;g.strikes=7+Math.floor(m.extra);g.time=Math.max(8,24+m.time);g.score=0;g.shown=0;g.combo=0;g.first=true;g.forgive=Math.floor(m.forgive);g.eq='';g.banner=1.4;g.st='play';spawn();hide('pick');hide('title');hide('over')}
+function spawn(){const r=g.round,m=g.m;if(r>=4||m.mirror)g.dir=Math.random()<.5?1:-1;const c1=g.a+g.dir*(1.2+Math.random()*3);g.arcs=[{c:c1,w:Math.max(.5,.9-.04*r),v:15*m.iron*m.valMul,gold:0,t:0}];if(r>=2){const c2=c1+(Math.random()<.5?1:-1)*(1.7+Math.random()*2.4);g.arcs.push({c:c2,w:.32,v:30*m.valMul,gold:1,t:0});if(Math.random()<m.twin)g.arcs.push({c:c2+(Math.random()<.5?1:-1)*(1+Math.random()*1.5),w:.32,v:30*m.valMul,gold:1,t:0})}}
+const spd=()=>Math.min(4.6,2+.2*(g.round-1))*Math.max(.45,g.m.speed);
+const dAng=(a,c)=>((a-c+Math.PI)%TAU+TAU)%TAU-Math.PI;
+/* ---------- the strike ---------- */
+function strike(){if(g.st!=='play')return;A();const m=g.m,px=CX+Math.cos(g.a)*R,py=CY+Math.sin(g.a)*R;let hit=null,perf=false;
+for(const ar of g.arcs){const h=ar.w*m.wide/2,d=Math.abs(dAng(g.a,ar.c));if(d<=h){hit=ar;perf=d<=h*.3*m.perf;break}}
+g.pulse=1;const first=g.first;g.first=false;
+if(hit){if(Math.random()>=m.refund)g.strikes--;g.combo++;const mult=1+g.combo*m.step,base=hit.v*(hit.gold?m.gold:1)*(perf?m.pb:1)*(first?m.open:1);let gain=Math.round(base*mult);if(Math.random()<m.echo){gain*=2;g.pops.push({x:px+30,y:py-70,s:'ECHO',t:0,c:'#8fd3c8',big:0})}g.score+=gain;g.oreF+=1+m.oreHit+(perf?1+m.perfOre:0);const oo=Math.floor(g.oreF);g.oreF-=oo;g.ore+=oo;g.coins=g.coins||[];for(let i=0;i<Math.min(7,oo);i++)g.coins.push({x:px,y:py,t:-i*.06});
+const peak=g.combo%5===0,tier=peak?3:perf?2:1;if(peak&&m.peakB)g.score+=Math.round(m.peakB);
+g.eq=Math.round(base)+' x '+mult.toFixed(2)+' = '+gain;g.eqT=2;
+g.freeze=[0,.035,.07,.12][tier];if(!S.calm&&navigator.vibrate)navigator.vibrate(tier>=3?40:tier===2?20:10);if(!S.calm)g.shake=Math.max(g.shake,[0,2,5,9][tier]*S.shake*2);
+const n=S.calm?[0,4,8,16][tier]:[0,10,22,50][tier];sparks(px,py,n,hit.gold?'#f2b134':perf?'#fff3d0':'#ff7a2e',tier);
+g.pops.push({x:px,y:py-20,s:'+'+gain,t:0,c:hit.gold?'#f2b134':'#efe6d6',big:tier});
+if(perf)g.pops.push({x:px,y:py-48,s:peak?'HEAT '+g.combo+'!':'PERFECT',t:0,c:'#ff7a2e',big:1});
+const f=note(g.combo);tone(f,.22,'triangle',.28);clack(.15+.05*tier);
+if(tier>=2){tone(f*2,.4,'sine',.15)}
+if(peak){g.zoom=S.calm?0:1;[1,1.25,1.5,2].forEach((r,i)=>tone(f*r,.7,'triangle',.14,0,i*.03));g.flash=1;g.ring=1}else if(perf&&S.flash)g.flash=Math.max(g.flash,.25);
+if(perf&&!peak&&!S.calm)g.zoom=Math.max(g.zoom,.3);g.peak=peak}
+else{g.strikes-=1+(m.glass?1:0);g.miss=.35;tone(110,.18,'sine',.3,.6);clack(.08,.04);
+if(g.forgive>0&&g.combo>0){g.forgive--;g.pops.push({x:px,y:py-20,s:'SAVED',t:0,c:'#8d8274',big:0})}else{g.combo=Math.floor(g.combo*m.keep);g.pops.push({x:px,y:py-20,s:'miss',t:0,c:'#6b6157',big:0})}}
+spawn();check()}
+function check(){if(g.st!=='play')return;const q=quota(g.round);if(g.score>=q){g.st='end';g.endTo='clear';g.endT=1;g.flash=S.flash?.5:0;[0,4,7,12].forEach((s,i)=>tone(392*2**(s/12),.5,'triangle',.2,0,i*.08));sparks(CX,CY,S.calm?10:60,'#f2b134',2,true)}
+else if(g.strikes<=0||g.time<=0){g.st='end';g.endTo='fail';g.endT=1;tone(196,.9,'sawtooth',.14,.5)}}
+function sparks(x,y,n,c,t,wide){for(let i=0;i<n;i++){const a=Math.random()*TAU,v=(wide?260:120)+Math.random()*(160+t*90);g.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,l:0,m:.4+Math.random()*.5,c})}}
+/* ---------- update ---------- */
+function update(dt){
+if(g.freeze>0){g.freeze-=dt;return}
+g.shake*=Math.exp(-dt*14);g.flash=Math.max(0,g.flash-dt*3);g.ring=Math.max(0,g.ring-dt*1.6);g.pulse=Math.max(0,g.pulse-dt*6);g.zoom=Math.max(0,g.zoom-dt*4);if(g.coins){for(const c of g.coins)c.t+=dt*2.2;g.coins=g.coins.filter(c=>c.t<1)}g.miss=Math.max(0,g.miss-dt);g.eqT=Math.max(0,g.eqT-dt);g.banner=Math.max(0,g.banner-dt);
+g.shown+=(g.score-g.shown)*Math.min(1,dt*9);
+for(const p of g.parts){p.l+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=520*dt;p.vx*=.99}g.parts=g.parts.filter(p=>p.l<p.m);
+for(const p of g.pops){p.t+=dt}g.pops=g.pops.filter(p=>p.t<1.1);
+for(const ar of g.arcs)ar.t=Math.min(1,ar.t+dt*5);
+if(g.st==='play'){g.a+=g.dir*spd()*dt;g.trail.push(g.a);if(g.trail.length>9)g.trail.shift();g.time-=dt;check()}
+else if(g.st==='end'){g.endT-=dt;if(g.endT<=0){if(g.endTo==='clear'){best=Math.max(best,g.round);save('temper-best',best);g.total+=g.score;offer()}else gameOver()}}}
+/* ---- Grit's stall: sprites ---- */
+const SPR=[
+['.mmmmmm.','mlllllmm','.dmmmmd.','..dmmd..','..dmmd..','.dmmmmd.','dmmmmmmd','dddddddd'],
+['..e.y.e.','.eyeeye.','.kkkkkk.','kmmmmmmk','kmmllmmk','kmmmmmmk','.kmmmmk.','..kkkk..'],
+['.mmmmm..','mllmmmm.','mmmmmmm.','.mmmmm..','..w.....','..w.....','..w.....','..w.....'],
+['.....ee.','....eyy.','...eyye.','..mmm...','.mmm....','mmm.....','mm......','m.......'],
+['..mmmm..','.mllllm.','mllyllmm','mlllllmm','.mllllm.','..mmmm..','.....mm.','......mm'],
+['......y.','.....yey','....mm..','...mm...','..mm....','.mm.....','mmmmmmm.','.kkkkkk.'],
+['..bb....','.bwwb...','..bb....','...mm...','...mm...','...mm...','...mm...','..mmmm..'],
+['.y.y.y..','..yyy...','.yyyyy..','..yyy...','...w....','...w....','...w....','...w....'],
+['.mm..mm.','.mm..mm.','..mmmm..','...mm...','...mm...','..m..m..','.m....m.','m......m'],
+['..wwww..','...ww...','.wwwwww.','wwwyywww','wwyyyyww','wwwyywww','wwwwwwww','.wwwwww.'],
+['.....mm.','....mlm.','...mlm..','..mlm...','.wmm....','wwm.....','ww......','w.......'],
+['........','.mmmmmmm','mllllllm','mlllllmm','.mmmmmm.','..kkkk..','........','........'],
+['.wwwwww.','wmmmmmmw','.wmmmmw.','..wmmw..','..wmmw..','...mm...','...mm...','..kmmk..'],
+['......mm','....mmml','..mmmmml','mmmmmmmm','mdddddd.','........','........','........'],
+['mmmmm...','.mllmm..','..mmmmmm','...ww...','...ww...','...ww...','...ww...','...ww...'],
+['.mmmmmm.','mlmmmmlm','mmyyyymm','mmyyyymm','mmyyyymm','mlmmmmlm','.mmmmmm.','..kkkk..']];
+const MOLE=['...111111...','..16666661..','.1667766661.','.1588228851.','122222222221','123222442321','.1223344322.','..1222222221','...11111111.'];
+const SC={};
+function mix(h,t,a){const n=parseInt(h.slice(1),16),r=n>>16,gg=(n>>8)&255,b=n&255,tr=parseInt(t.slice(1,3),16),tg=parseInt(t.slice(3,5),16),tb=parseInt(t.slice(5,7),16);return 'rgb('+Math.round(r+(tr-r)*a)+','+Math.round(gg+(tg-gg)*a)+','+Math.round(b+(tb-b)*a)+')'}
+function sprite(f,mi){const key=f+'_'+mi;if(SC[key])return SC[key];const c=document.createElement('canvas');c.width=c.height=10;const x=c.getContext('2d'),M=METALS[mi][4],P={m:M,l:mix(M,'#ffffff',.45),d:mix(M,'#000000',.45),w:'#8a5a2b',k:'#140e0a',e:'#ff7a2e',y:'#ffd36b',b:'#6aa7c8'},rows=SPR[f];
+x.fillStyle='#000';rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.')[[0,1],[2,1],[1,0],[1,2]].forEach(o=>x.fillRect(i+o[0],j+o[1],1,1))}));
+rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=P[ch];x.fillRect(i+1,j+1,1,1)}}));return SC[key]=c}
+function moleSpr(){if(SC.mole)return SC.mole;const c=document.createElement('canvas');c.width=12;c.height=9;const x=c.getContext('2d'),P={1:'#140e0a',6:'#5a3a22',7:'#7a5230',2:'#7b5a45',3:'#a07e63',5:'#c9a24a',8:'#bfe6ee',4:'#d98a8a'};MOLE.forEach((r,j)=>[...r.padEnd(12,'.').slice(0,12)].forEach((ch,i)=>{if(ch!=='.'){x.fillStyle=P[ch];x.fillRect(i,j,1,1)}}));return SC.mole=c}
+/* ---- layout, drawing ---- */
+function shopL(w,h){const port=h>w*1.05,cY=h-(port?76:70),sl=[];if(!port){const sp=(w-24)/5;for(let i=0;i<5;i++)sl.push([12+sp*(i+.5),72])}else{const sp=(w-16)/3;for(let i=0;i<5;i++){const r=i<3?0:1,k=r?i-3:i,off=r?(w-sp*2)/2:8;sl.push([off+sp*(k+.5),70+r*88])}}
+return{port,cY,sl,bY:port?200:130,pb:port?198:124,mx:w-50,tx0:70,tx1:w-62}}
+function toolPos(k,L){const per=Math.max(1,Math.floor((L.tx1-L.tx0)/22)),row=Math.floor(k/per),col=k%per;return[L.tx0+col*22+11,row===0?L.cY-11:L.cY+8+(row-1)*24+12,row<3]}
+function bracket(x0,y0,x1,y1,c){ctx.fillStyle=c;[[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]].forEach(([px,py,dx,dy])=>{ctx.fillRect(dx>0?px:px-5,dy>0?py:py-2,5,2);ctx.fillRect(dx>0?px:px-2,dy>0?py:py-5,2,5)})}
+function drawShop(w,min="0" max="1" step=".05"></label>
     <label>Volume <input type="range" id="sVol" min="0" max="1" step=".05"></label>
     <label><input type="checkbox" id="sFlash"> Screen flashes</label>
     <label><input type="checkbox" id="sCalm"> Calm mode (no shake, fewer sparks)</label>
